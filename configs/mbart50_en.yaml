@@ -1,0 +1,39 @@
+# mBART-50 MT fine-tuning, Tharu -> English — extends the pipeline to English output.
+seed: 42
+model_name: mbart-50-en
+base_model: facebook/mbart-large-50
+
+# Tharu tagged with Nepali's code (same Masakhane workaround as Tharu->Nepali).
+src_lang: ne_NP
+tgt_lang: en_XX            # English — natively supported by mBART-50
+direction: tharu_to_english
+
+parallel_corpus: data/parallel/tharu_english.tsv
+output_dir: checkpoints/mbart-tharu-english
+metrics_out: results/metrics/mt_mbart50_en.json
+
+train:
+  learning_rate: 3.0e-5
+  lr_scheduler: linear
+  warmup_steps: 250
+  num_train_epochs: 3
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 4   # effective batch size = 8 (§4.4.2), unchanged
+  per_device_eval_batch_size: 2
+  label_smoothing_factor: 0.1
+  fp16: true
+  optim: adafactor               # AdamW's fp32 moments OOM on a 15GB T4
+  gradient_checkpointing: true   # recovers activation memory
+  save_total_limit: 1
+  logging_steps: 25
+  # false: training-time validation only. Beam generation there is discarded (no
+  # compute_metrics; selection is on eval_loss) and cost hours on a T4. Reported metrics
+  # come from src/mt/evaluate_mt.py, which still uses generation.num_beams below.
+  predict_with_generate: false
+  metric_for_best_model: bleu
+  greater_is_better: true
+  load_best_model_at_end: true
+
+generation:
+  num_beams: 5
+  max_length: 200

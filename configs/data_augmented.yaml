@@ -1,0 +1,60 @@
+# AUTO-DERIVED from configs/data.yaml for the TTS-augmentation ablation.
+# Run B (treatment): data/metadata.augmented.csv
+# Same seed and same split fractions as the base config, so the two runs differ
+# ONLY in whether synthetic rows are present in training.
+# Data preparation configuration — mirrors thesis §4.2 and §3.2/§3.3.
+seed: 42
+
+paths:
+  raw_dir: data/raw
+  metadata_csv: data/metadata.augmented.csv
+  processed_dir: data/processed
+  manifest_dir: data/manifests_augmented
+
+# §3.2 — the five source categories. Used for source-type-disaggregated reporting (§5.1.1).
+source_types:
+  - broadcast        # broadcast audio (cleanest acoustic conditions)
+  - youtube          # community YouTube content (often conversational)
+  - archive          # existing linguistic archives
+  - volunteer        # purpose-collected volunteer read speech (Appendix B protocol)
+  - cultural_event   # ceremonial / cultural-event archives (hardest conditions)
+
+# The three dialects reported separately (§3.3.3, §5.1.1).
+dialects:
+  - chitwan
+  - dangaura
+  - kathariya
+
+# Stage 1 — format normalisation
+audio:
+  target_sample_rate: 16000   # Hz, mono — required by Whisper/MMS
+  target_channels: 1
+
+# Stage 2 — loudness normalisation + noise reduction
+loudness:
+  target_lufs: -23.0          # EBU R128 integrated loudness
+noise_reduction:
+  enabled: true
+  stationary: false
+  prop_decrease: 0.85
+
+# Stage 3 — voice activity detection / segmentation
+vad:
+  backend: silero             # 'silero' or 'webrtc'
+  min_speech_ms: 500
+  min_silence_ms: 300
+  max_segment_s: 30.0         # Whisper's 30s window
+  speech_pad_ms: 100
+
+# Stage 4 — semi-automated transcription bootstrap
+bootstrap:
+  model: openai/whisper-medium   # zero-shot pass for reviewer correction (NOT used as ground truth)
+  language: null                 # let Whisper auto-detect; output is corrected by bilingual reviewers
+  review_required: true          # a row is only eligible for train/test once human-verified
+
+# Stage 5 — speaker-independent partitioning (§3.3.2)
+split:
+  test_frac: 0.15
+  val_frac: 0.10
+  speaker_independent: true     # no speaker_id appears in more than one split
+  stratify_by: dialect          # keep dialect proportions comparable across splits where possible

@@ -1,0 +1,32 @@
+# ── Zero-shot baseline: Whisper-small, NO fine-tuning ───────────────────
+# The comparison §1.5.1 rests on: does Tharu-specific fine-tuning add anything over the general
+# multilingual model? Without this row, "transfer learning worked" has no counterfactual, and
+# Table 5.1's "Relative Improvement" column has nothing to be relative to.
+#
+# Evaluation only — there is no training step and no checkpoint. `output_dir` is the Hugging Face
+# hub id rather than a local path, which works because src/asr/evaluate_asr.py passes it straight
+# to AutoConfig/AutoProcessor/AutoModelForSpeechSeq2Seq.from_pretrained().
+#
+# NEVER pass this config to src/asr/train_whisper.py: that would write fine-tuned weights into a
+# directory named "openai/whisper-small" and the row would silently stop being a baseline.
+#
+# Test split is identical to both ablation arms (data/manifests_realonly), so the three Whisper
+# rows in Table 5.1 are measured on exactly the same 68 utterances.
+seed: 42
+model_name: whisper-small-zeroshot
+base_model: openai/whisper-small
+task: transcribe
+language: null            # no Tharu code exists; do not force a language token (§4.3.2)
+
+manifest_dir: data/manifests_realonly
+output_dir: openai/whisper-small          # hub id, NOT a checkpoint directory
+metrics_out: results/metrics/asr_whisper_small_zeroshot.json
+
+# Decoding is copied from the fine-tuned arms so the comparison isolates the weights, not the
+# search. Only generation_max_length is read by evaluate_asr.py; the rest documents the run.
+train:
+  generation_max_length: 225
+
+generation:
+  num_beams: 1
+  temperature: 0.0

@@ -1,0 +1,28 @@
+# Core ML stack (GPU run — Colab / workstation). Pin majors to keep the thesis reproducible.
+torch>=2.1
+transformers>=4.40
+datasets>=2.18
+accelerate>=0.29
+
+# Metrics
+jiwer>=3.0            # WER / CER
+sacrebleu>=2.4        # BLEU / chrF
+evaluate>=0.4
+
+# Audio processing (data prep, §4.2)
+librosa>=0.10
+soundfile>=0.12
+scipy>=1.10           # resample_poly used by data_acquisition/cut_segments.py (no ffmpeg needed)
+pyloudnorm>=0.1       # loudness normalisation (Stage 2)
+noisereduce>=3.0      # noise reduction (Stage 2)
+silero-vad>=5.0       # voice activity detection (Stage 3); webrtcvad is an alternative
+
+# App + utilities
+gradio>=4.0           # demo (§4.5.2)
+pandas>=2.0
+numpy>=1.24
+matplotlib>=3.7
+PyYAML>=6.0
+tqdm>=4.66
+
+# ffmpeg must also be installed at the system level and available on PATH.

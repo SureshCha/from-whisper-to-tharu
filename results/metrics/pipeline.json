@@ -1,0 +1,11 @@
+{
+  "split": "test",
+  "n_utterances": 68,
+  "mean_confidence": 0.5404915773085324,
+  "human_adequacy": {
+    "n_rated": 0,
+    "mean": null,
+    "frac_above_threshold": null,
+    "threshold": 3.0
+  }
+}

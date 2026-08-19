@@ -1,0 +1,6 @@
+﻿Model Configuration,WER (%),CER (%),Relative Improvement
+Whisper-small (zero-shot baseline),184.3,123.8,—
+Whisper-small (fine-tuned; human speech only),97.9,75.9,+46.9% WER reduction vs zero-shot
+Whisper-small (fine-tuned; + TTS augmentation),142.2,141.8,+22.9% WER reduction vs zero-shot
+Meta MMS (language-adapter fine-tuning),NOT YET MEASURED,NOT YET MEASURED,NOT YET MEASURED
+Pre-registered H1 threshold,< 40,—,—

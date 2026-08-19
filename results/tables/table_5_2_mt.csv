@@ -1,0 +1,4 @@
+﻿Model Configuration,BLEU,chrF,Sentence Pairs (training)
+mBART-50 (zero-shot baseline),0.3,14.6,0 (zero-shot)
+"mBART-50 (fine-tuned, Tharu->Nepali)",0.0,6.2,"5,845"
+Pre-registered H2 threshold,> 10,—,—

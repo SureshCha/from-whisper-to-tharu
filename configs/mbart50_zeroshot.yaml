@@ -1,0 +1,28 @@
+# ── Zero-shot baseline: mBART-50, NO fine-tuning ────────────────────────
+# The H2 counterpart to configs/whisper_small_zeroshot.yaml. Answers whether fine-tuning on the
+# Tharu-Nepali corpus improved on the stock multilingual model at all — the fine-tuned run scored
+# BLEU 0.04, so establishing what the untuned model scores is what makes that number interpretable
+# rather than merely bad.
+#
+# Evaluation only. `output_dir` is the hub id: src/mt/evaluate_mt.py passes it straight to
+# MBart50TokenizerFast/MBartForConditionalGeneration.from_pretrained(). Never hand this config to
+# src/mt/train_mbart.py.
+#
+# Tharu is tagged ne_NP on both sides, exactly as in configs/mbart50.yaml — the workaround is part
+# of the method under test (§4.4.2), so the baseline has to share it.
+seed: 42
+model_name: mbart-50-zeroshot
+base_model: facebook/mbart-large-50
+
+src_lang: ne_NP
+tgt_lang: ne_NP
+direction: tharu_to_nepali
+
+parallel_corpus: data/parallel/tharu_nepali.tsv
+output_dir: facebook/mbart-large-50       # hub id, NOT a checkpoint directory
+metrics_out: results/metrics/mt_mbart50_zeroshot.json
+
+# Identical decoding to the fine-tuned run so the two rows differ only in the weights.
+generation:
+  num_beams: 5
+  max_length: 200

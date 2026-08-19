@@ -1,0 +1,46 @@
+# Copyrighted third-party extracts (NFDIN dictionary) — research/training use only, do not redistribute
+data_acquisition/dictionary/out/
+deployment/*/lexicon.tsv
+deployment/*/*.dict.tsv
+
+# Never commit audio, transcripts with PII, or trained weights
+data/raw/
+data/processed/
+data/drafts/
+data/tts/
+data/metadata.csv
+*.wav
+*.mp3
+*.m4a
+*.flac
+
+# Trained models / checkpoints
+checkpoints/
+*.bin
+*.safetensors
+whisper-tharu-*/
+mbart-tharu-*/
+mms-tharu-*/
+
+# Results: keep tables/figures, ignore bulky raw predictions
+results/predictions/
+results/metrics/*.raw.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+.DS_Store
+
+# Rights-restricted derived data — NFDIN dictionary pairs and the Chapter.pdf comparative-thesis
+# sentence pairs are cite-only, no redistribution (see CLAUDE.md and thesis §3.6.3). The corpus
+# transcripts are of copyrighted third-party video and are research-use only.
+# The manifests are DELIBERATELY still tracked: they contain only utterance ids and split labels,
+# which is what the thesis cites as the released speaker-independent partitions.
+data/parallel/
+data/metadata*.csv
+data/human_eval/
+data/corrected_training_pairs.tsv
+data/translation_log.csv
+data/synthetic_audit.csv

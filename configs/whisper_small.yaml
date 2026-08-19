@@ -1,0 +1,46 @@
+# Whisper-small ASR fine-tuning — scaled for 2,752-example corpus (251 real + 2,637 synthetic,
+# 2026-08-13). Effective batch 16 (8 × grad-accum 2) → ≈172 steps/epoch; 3,000 steps ≈ 17 epochs.
+# §4.3.2 describes the FULL-CORPUS (11h+) target: warmup_steps 500, max_steps 5000.
+# UPDATE §4.3.2 IN THE THESIS to match these values — config and thesis must mirror each other
+# (see CLAUDE.md).
+seed: 42
+model_name: whisper-small
+base_model: openai/whisper-small
+task: transcribe
+language: null            # Tharu has no Whisper language code; trained without forcing a code
+
+# SUPERSEDED (2026-08-15) by whisper_small_realonly.yaml / whisper_small_augmented.yaml, which
+# are the two arms of the augmentation ablation. Kept only so an old command still runs; it now
+# points at the control corpus. Prefer the arm configs — this one writes asr_whisper_small.json,
+# which aggregate.py reports as a "single-run legacy" row.
+manifest_dir: data/manifests_realonly
+output_dir: checkpoints/whisper-tharu-small
+metrics_out: results/metrics/asr_whisper_small.json
+
+train:
+  optimizer: adamw
+  learning_rate: 1.0e-5
+  lr_scheduler: linear
+  warmup_steps: 300           # ~10% of max_steps (§4.3.2)
+  max_steps: 3000             # ≈17 epochs at 172 steps/epoch (batch 16, 2752 train examples)
+  per_device_train_batch_size: 8
+  gradient_accumulation_steps: 2     # effective batch size = 16 (§4.3.2)
+  per_device_eval_batch_size: 8
+  fp16: true
+  eval_strategy: steps
+  eval_steps: 200             # evaluate every ~1.2 epochs
+  save_steps: 200
+  logging_steps: 50
+  predict_with_generate: true
+  generation_max_length: 225
+  metric_for_best_model: wer
+  greater_is_better: false
+  load_best_model_at_end: true
+  early_stopping_patience: 5  # more patience with larger data
+
+augmentation:
+  spec_augment: true        # §4.3.2 — improved val WER by ~3 pts in preliminary testing
+
+generation:
+  num_beams: 1
+  temperature: 0.0

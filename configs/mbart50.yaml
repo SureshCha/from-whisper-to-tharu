@@ -1,0 +1,44 @@
+# mBART-50 MT fine-tuning, Tharu -> Nepali only — mirrors thesis §4.4.2 exactly.
+seed: 42
+model_name: mbart-50
+base_model: facebook/mbart-large-50
+
+# Tharu is not in mBART-50's language list; tag the source with Nepali's code (ne_NP),
+# the Masakhane workaround for closely-related languages (§4.4.2).
+src_lang: ne_NP            # Tharu input, tagged with its nearest in-vocabulary relative
+tgt_lang: ne_NP            # Nepali output
+direction: tharu_to_nepali # Tharu->Nepali ONLY — ethical asymmetry, §4.4.1
+
+parallel_corpus: data/parallel/tharu_nepali.tsv   # columns: tharu<TAB>nepali (+ optional split col)
+output_dir: checkpoints/mbart-tharu-nepali
+metrics_out: results/metrics/mt_mbart50.json
+
+train:
+  learning_rate: 3.0e-5
+  lr_scheduler: linear
+  warmup_steps: 250
+  num_train_epochs: 1          # pilot: 1 epoch for word-level pairs; increase for sentence data
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 4   # effective batch size = 8 (§4.4.2), unchanged
+  per_device_eval_batch_size: 2
+  label_smoothing_factor: 0.1
+  fp16: true
+  optim: adafactor               # AdamW's fp32 moments OOM on a 15GB T4
+  gradient_checkpointing: true   # recovers activation memory
+  save_total_limit: 1
+  logging_steps: 25
+  # predict_with_generate governs ONLY the per-epoch validation pass during training. It was true,
+  # which ran beam-5 generation (up to 200 tokens) over all 285 val pairs at epoch end — and then
+  # discarded every hypothesis, because no compute_metrics is attached and model selection uses
+  # eval_loss (below). On a model that has not yet learned to emit EOS, every sequence runs to the
+  # full 200 tokens, so this was hours of pure waste on a T4 and a prime suspect for the runs that
+  # appeared to hang after "Pairs: ...". Reported BLEU/chrF are unaffected: they come from
+  # src/mt/evaluate_mt.py afterwards, which still uses generation.num_beams = 5 below.
+  predict_with_generate: false
+  metric_for_best_model: eval_loss
+  greater_is_better: false
+  load_best_model_at_end: true
+
+generation:
+  num_beams: 5                     # beam search, beam size 5 (§4.4.2)
+  max_length: 200

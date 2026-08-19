@@ -1,0 +1,53 @@
+# mBART-50 MT fine-tuning, English -> THARU (reverse direction — generates Tharu).
+#
+# READ BEFORE USING — ETHICS/THESIS: the thesis as currently written (§4.4.1) argues Tharu should
+# never be a generation target, and Ch5's risk table + Ch6's normative example are built on that
+# claim. This config deliberately contradicts it. It exists because the project author decided the
+# tool genuinely needs reverse translation for correction/pivot work. §4.4.1 and its downstream
+# claims MUST be rewritten before a submission-bound thesis build ships alongside a model trained
+# here — otherwise the thesis asserts something the shipped system does not do. See CLAUDE.md.
+#
+# TECHNICAL: unlike nepali_to_tharu (where both sides borrow ne_NP), here the tags genuinely differ
+# (en_XX -> ne_NP), so the model gets a real language-tag signal. This is likely the stronger of the
+# two Tharu-generating directions, and the better English pivot into Tharu.
+#
+# Reads the SAME data/parallel/tharu_english.tsv as the forward config — corpus.py swaps the columns
+# based on `direction`, and keys the train/val/test split on the Tharu side in both directions so a
+# pair can never be in forward-test and reverse-train at once.
+seed: 42
+model_name: mbart-50-en2th
+base_model: facebook/mbart-large-50
+
+src_lang: en_XX            # English input — natively supported by mBART-50
+tgt_lang: ne_NP            # Tharu output, tagged with Nepali's code (no Tharu code exists)
+direction: english_to_tharu
+
+parallel_corpus: data/parallel/tharu_english.tsv
+output_dir: checkpoints/mbart-english-tharu
+metrics_out: results/metrics/mt_mbart50_en2th.json   # NOT read by src/eval/aggregate.py
+
+train:
+  learning_rate: 3.0e-5
+  lr_scheduler: linear
+  warmup_steps: 250
+  num_train_epochs: 1          # pilot: matches mbart50.yaml; raise once real sentence pairs exist
+  per_device_train_batch_size: 4
+  gradient_accumulation_steps: 2
+  per_device_eval_batch_size: 4
+  label_smoothing_factor: 0.1
+  fp16: true
+  optim: adafactor               # AdamW's fp32 moments OOM on a 15GB T4
+  gradient_checkpointing: true   # recovers activation memory
+  save_total_limit: 1
+  logging_steps: 25
+  # false: training-time validation only. Beam generation there is discarded (no
+  # compute_metrics; selection is on eval_loss) and cost hours on a T4. Reported metrics
+  # come from src/mt/evaluate_mt.py, which still uses generation.num_beams below.
+  predict_with_generate: false
+  metric_for_best_model: bleu
+  greater_is_better: true
+  load_best_model_at_end: true
+
+generation:
+  num_beams: 5
+  max_length: 200

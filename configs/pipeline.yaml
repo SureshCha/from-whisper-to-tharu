@@ -1,0 +1,37 @@
+# End-to-end pipeline + composite confidence scoring — thesis §4.5.
+seed: 42
+
+# Defaults to the CONTROL arm (Run A, human-recorded speech only). For the augmented arm use
+# configs/pipeline_augmented.yaml. The val/test splits are identical in both, so end-to-end
+# results from the two are directly comparable.
+asr_model_dir: checkpoints/whisper-tharu-small-realonly
+mt_model_dir: checkpoints/mbart-tharu-nepali
+manifest_dir: data/manifests_realonly
+
+metrics_out: results/metrics/pipeline.json
+predictions_out: results/predictions/pipeline_test.jsonl
+
+# Composite confidence (§4.5.1): a single 0–1 score combining ASR acoustic/LM confidence
+# and MT sequence probability. Weights are reported in the thesis and live here as the source of truth.
+confidence:
+  asr_weight: 0.5
+  mt_weight: 0.5
+  # ASR confidence = mean token probability from Whisper; MT confidence = length-normalised
+  # sequence probability from the beam-search hypothesis. Both mapped to [0,1].
+
+# Human adequacy ratings (Table 5.3) are collected separately by native bilingual evaluators on
+# a 5-point scale and ingested from this CSV (columns: utterance_id, rater_id, adequacy_1to5).
+# H3 threshold: fraction of utterances with mean adequacy > 3.0.
+human_ratings_csv: data/human_eval/adequacy_ratings.csv
+adequacy_threshold: 3.0
+
+# Voice output (PHASE 0 — src/tts/). No Tharu TTS model exists, so a Nepali voice reads the Tharu
+# text: intelligibility aid, NOT authentic Tharu speech. Always surfaced with a disclaimer in the UI.
+# Rationale beyond convenience: first-language literacy among Tharu speakers is limited, so a
+# text-only tool serves only literate users (capability argument, §1.5.2).
+# Phase 1 (a real Tharu voice) needs a purpose-recorded single-speaker corpus AND consent that
+# explicitly covers voice synthesis — the current Appendix A consent does NOT cover it.
+# See data_acquisition/tts/ for the recording protocol and the consent addendum.
+tts:
+  model: facebook/mms-tts-npi   # Nepali MMS-TTS (VITS); closest available voice to Tharu
+  enabled: true

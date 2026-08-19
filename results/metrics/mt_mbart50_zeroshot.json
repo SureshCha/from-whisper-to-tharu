@@ -1,0 +1,17 @@
+{
+  "model": "mbart-50-zeroshot",
+  "direction": "tharu_to_nepali",
+  "n_pairs": 403,
+  "fine_tuned": {
+    "bleu": 0.2960938614842599,
+    "bleu_ci95": [
+      0.09,
+      0.57
+    ],
+    "chrf": 14.617253131705068,
+    "chrf_ci95": [
+      12.87,
+      16.24
+    ]
+  }
+}

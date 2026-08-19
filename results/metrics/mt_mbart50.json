@@ -1,0 +1,17 @@
+{
+  "model": "mbart-50",
+  "direction": "tharu_to_nepali",
+  "n_pairs": 403,
+  "fine_tuned": {
+    "bleu": 0.0350453840018445,
+    "bleu_ci95": [
+      0.02,
+      0.06
+    ],
+    "chrf": 6.1826681737758395,
+    "chrf_ci95": [
+      4.87,
+      7.99
+    ]
+  }
+}

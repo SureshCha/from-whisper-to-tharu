@@ -1,0 +1,4 @@
+﻿Arm,Train utterances,Test utterances,WER (%),CER (%)
+A — control (human speech only),115,68,97.9,75.9
+B — treatment (+ filtered synthetic),295,68,142.2,141.8
+Difference (B − A),—,—,+44.2,+65.8

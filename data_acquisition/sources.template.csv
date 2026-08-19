@@ -1,0 +1,8 @@
+url,license,attribution,source_type,dialect,speaker_id,consent_ref,notes
+# One row per item you have the RIGHT to use. The downloader REFUSES any row whose `license` is blank
+# or set to UNKNOWN — this is deliberate. Fill `license` only when you have verified it.
+# license examples: CC0, CC-BY-4.0, CC-BY-SA-4.0, public-domain, permission-granted, own-recording
+# source_type: broadcast | youtube | archive | volunteer | cultural_event   (matches configs/data.yaml)
+# consent_ref: for volunteer/own recordings, the signed consent form ID; blank for CC/public-domain.
+https://example.org/clip1,CC-BY-SA-4.0,"Creator Name (channel)",youtube,chitwan,spk_ext_01,,example only — delete
+https://example.org/clip2,public-domain,"Source archive",archive,dangaura,spk_ext_02,,example only — delete
