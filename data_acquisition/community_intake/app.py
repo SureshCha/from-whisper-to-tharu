@@ -5,8 +5,10 @@ import argparse
 from pathlib import Path
 
 from .store import (
+    ALLOWED_AUDIO_SUFFIXES,
     DEFAULT_OUT_DIR,
     IntakeError,
+    MAX_AUDIO_BYTES,
     list_pending,
     review_submission,
     submit_contribution,
@@ -14,8 +16,32 @@ from .store import (
 )
 
 
+def prepare_preview(audio):
+    if not audio:
+        return None, "No recording or upload is available to preview."
+    audio_file = Path(audio)
+    if not audio_file.is_file() or audio_file.stat().st_size == 0:
+        return None, "No audio data was received. Check your microphone or try uploading an audio file."
+    if audio_file.suffix.lower() not in ALLOWED_AUDIO_SUFFIXES:
+        return None, "Use WAV, MP3, M4A, FLAC, OGG, or WebM audio."
+    if audio_file.stat().st_size > MAX_AUDIO_BYTES:
+        return None, "Audio files must be 25 MB or smaller."
+
+    try:
+        import librosa  # type: ignore
+
+        samples, sample_rate = librosa.load(str(audio_file), sr=None, mono=True)
+    except (ImportError, OSError, RuntimeError, ValueError):
+        return None, "Audio could not be decoded. Check microphone access or upload a valid audio file."
+    if samples.size == 0:
+        return None, "The recording is empty. Check microphone access and record again."
+    return (sample_rate, samples), "Preview ready. Use the player controls to listen."
+
+
 def build_app(out_dir: str | Path = DEFAULT_OUT_DIR):
     import gradio as gr  # type: ignore
+
+    storage_root = Path(out_dir).expanduser().resolve()
 
     def submit(audio, dialect, tharu_text, nepali_text, source_url, source_notes,
                permission_confirmed, research_consent, public_release):
@@ -36,7 +62,7 @@ def build_app(out_dir: str | Path = DEFAULT_OUT_DIR):
             return str(exc), ""
         return (
             "Your contribution is saved privately for curator review. It is not public and is not "
-            "added to the training corpus.",
+            f"added to the training corpus. Local storage: {storage_root}",
             f"Submission: {submission_id}\nWithdrawal receipt code: {receipt}\n"
             "Save this code privately if you may want to withdraw your contribution.",
         )
@@ -75,6 +101,29 @@ def build_app(out_dir: str | Path = DEFAULT_OUT_DIR):
                 sources=["microphone", "upload"],
                 type="filepath",
                 label="Record your own voice or upload audio (optional; max 25 MB)",
+            )
+            gr.Markdown(
+                "After recording, click **Prepare playback preview** and listen before submitting. "
+                "If the microphone selector says no device is available, allow microphone access "
+                "or use **Upload file** instead."
+            )
+            preview_button = gr.Button("Prepare playback preview")
+            audio_preview = gr.Audio(label="Listen to your recording", interactive=False)
+            preview_status = gr.Textbox(label="Playback status", interactive=False)
+            audio.change(
+                prepare_preview,
+                inputs=audio,
+                outputs=[audio_preview, preview_status],
+            )
+            preview_button.click(
+                prepare_preview,
+                inputs=audio,
+                outputs=[audio_preview, preview_status],
+            )
+            gr.Markdown(
+                f"After a successful submission, audio is stored under `{storage_root / 'audio'}` "
+                f"and submission details under `{storage_root / 'submissions'}`. Before submission, "
+                "the recording is only in the app's temporary upload area."
             )
             dialect = gr.Dropdown(
                 choices=["kathariya", "dangaura", "chitwan", "other", "unspecified"],
@@ -157,8 +206,9 @@ def build_app(out_dir: str | Path = DEFAULT_OUT_DIR):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the local Tharu contribution intake page.")
     parser.add_argument("--out", default=str(DEFAULT_OUT_DIR), help="private local storage directory")
+    parser.add_argument("--port", type=int, default=7860, help="local web server port")
     args = parser.parse_args()
-    build_app(Path(args.out)).launch(server_name="127.0.0.1", share=False)
+    build_app(Path(args.out)).launch(server_name="127.0.0.1", server_port=args.port, share=False)
 
 
 if __name__ == "__main__":

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
+import struct
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 
+from data_acquisition.community_intake.app import prepare_preview
 from data_acquisition.community_intake.store import (
     IntakeError,
     list_pending,
@@ -70,6 +73,23 @@ class CommunityIntakeTests(unittest.TestCase):
         for url in ("file:///C:/private/audio.wav", "https://[invalid"):
             with self.subTest(url=url), self.assertRaises(IntakeError):
                 submit_contribution(source_url=url, out_dir=self.root)
+
+    def test_preview_decodes_audio_and_rejects_missing_input(self):
+        audio = self.root / "sample.wav"
+        with wave.open(str(audio), "wb") as stream:
+            stream.setnchannels(1)
+            stream.setsampwidth(2)
+            stream.setframerate(16000)
+            stream.writeframes(struct.pack("<h", 0) * 1600)
+
+        preview, message = prepare_preview(str(audio))
+        missing_preview, missing_message = prepare_preview(None)
+
+        self.assertEqual(preview[0], 16000)
+        self.assertEqual(len(preview[1]), 1600)
+        self.assertIn("Preview ready", message)
+        self.assertIsNone(missing_preview)
+        self.assertIn("No recording", missing_message)
 
     def test_approval_does_not_automatically_enable_training(self):
         submission_id, _ = self.submit_text()

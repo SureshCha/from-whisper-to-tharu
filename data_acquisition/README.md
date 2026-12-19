@@ -21,8 +21,10 @@ public release is a separate optional choice. Links are stored as leads only—t
 scrape, or download linked media. New items stay pending, require curator review, and are never
 automatically added to training data. The local review panel can reject and delete content; anonymous
 receipt codes let contributors request deletion. Submitted files are stored under the git-ignored
-`data/community_submissions/` directory. The app binds to `127.0.0.1` and must not be exposed publicly
-until privacy, retention, access-control, and community-review requirements are agreed.
+`data/community_submissions/` directory (`audio/` for recordings and `submissions/` for metadata).
+Listen using the playback preview before submitting. If the browser has no microphone device, upload
+an audio file instead. The app binds to `127.0.0.1` and must not be exposed publicly until privacy,
+retention, access-control, and community-review requirements are agreed.
 
 ### 3. Rights-cleared URLs (`download.py` + `sources.template.csv`)
 For content you may lawfully use: your own/volunteer media, explicitly CC/public-domain items, or
