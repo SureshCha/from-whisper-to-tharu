@@ -1,4 +1,4 @@
-"""Local-only Gradio web page for rights-gated Tharu community contributions."""
+"""Gradio pages for private local and public, consent-gated Tharu contributions."""
 from __future__ import annotations
 
 import argparse
@@ -9,6 +9,8 @@ from .store import (
     DEFAULT_OUT_DIR,
     IntakeError,
     MAX_AUDIO_BYTES,
+    get_public_contribution,
+    list_public,
     list_pending,
     review_submission,
     submit_contribution,
@@ -200,6 +202,246 @@ def build_app(out_dir: str | Path = DEFAULT_OUT_DIR):
             withdraw_button = gr.Button("Delete my contribution")
             withdraw_status = gr.Textbox(label="Status", interactive=False)
             withdraw_button.click(withdraw, inputs=receipt, outputs=withdraw_status)
+    return demo
+
+
+def build_public_app(
+    out_dir: str | Path = DEFAULT_OUT_DIR,
+    *,
+    collection_open: bool = False,
+    publish_immediately: bool = False,
+    consent_text: str = "",
+    consent_version: str = "",
+):
+    import gradio as gr  # type: ignore
+
+    if collection_open and not consent_text.strip():
+        raise ValueError("Approved consent wording is required before opening public collection.")
+
+    storage_root = Path(out_dir).expanduser().resolve()
+
+    def submit(audio, dialect, tharu_text, nepali_text, source_url, source_notes,
+               permission_confirmed, research_consent, public_release):
+        if not collection_open:
+            return "Contributions are not open yet. Do not send recordings or personal material.", ""
+        try:
+            submission_id, receipt = submit_contribution(
+                audio_path=audio,
+                dialect=dialect or "",
+                tharu_text=tharu_text or "",
+                nepali_text=nepali_text or "",
+                source_url=source_url or "",
+                source_notes=source_notes or "",
+                permission_confirmed=permission_confirmed,
+                research_training_consent=research_consent,
+                public_release_opt_in=public_release,
+                publish_immediately=publish_immediately,
+                consent_version=consent_version,
+                out_dir=out_dir,
+            )
+        except IntakeError as exc:
+            return str(exc), ""
+        if publish_immediately and public_release:
+            status = "Your contribution is published publicly now."
+        else:
+            status = "Your contribution is saved privately for curator review."
+        return (
+            f"{status} It is not automatically added to the training corpus.",
+            f"Submission: {submission_id}\nWithdrawal receipt code: {receipt}\n"
+            "Save this code privately if you may want to withdraw your contribution.",
+        )
+
+    def withdraw(receipt):
+        if not receipt or not receipt.strip():
+            return "Enter the withdrawal receipt code."
+        if withdraw_contribution(receipt, out_dir=out_dir):
+            return "The contribution content was deleted. A minimal non-identifying status record remains."
+        return "No active submission matched that receipt code."
+
+    def refresh_publications():
+        return gr.Dropdown(
+            choices=[("Choose a published contribution", "")]
+            + [(item["submission_id"], item["submission_id"]) for item in list_public(out_dir)],
+            value="",
+        )
+
+    def show_publication(submission_id):
+        if not submission_id:
+            return "Choose a published contribution.", None
+        try:
+            record = get_public_contribution(submission_id, out_dir)
+        except IntakeError:
+            return "Published contribution was not found.", None
+        details = "\n".join(
+            (
+                f"Dialect: {record['dialect'] or 'unspecified'}",
+                f"Tharu: {record['tharu_text'] or '—'}",
+                f"Nepali: {record['nepali_text'] or '—'}",
+            )
+        )
+        return details, record["audio_path"]
+
+    with gr.Blocks(title="Tharu community contributions") as demo:
+        gr.Markdown(
+            "# Contribute Tharu language material\n"
+            "This project collects Tharu recordings, text, translations, and source leads. "
+            "External links are stored as leads only; linked media is never downloaded."
+        )
+        if not collection_open:
+            gr.Markdown(
+                "## Contributions are not open yet\n"
+                "The submission form is disabled while consent wording and reliable private storage "
+                "are being prepared. Please do not send recordings or personal material."
+            )
+        else:
+            gr.Markdown(consent_text)
+
+        with gr.Tab("Contribute"):
+            audio = gr.Audio(
+                sources=["microphone", "upload"],
+                type="filepath",
+                label="Record your own voice or upload audio (max 25 MB)",
+                interactive=collection_open,
+            )
+            preview_button = gr.Button("Prepare playback preview", interactive=collection_open)
+            audio_preview = gr.Audio(label="Listen to your recording", interactive=False)
+            preview_status = gr.Textbox(label="Playback status", interactive=False)
+            audio.change(
+                prepare_preview,
+                inputs=audio,
+                outputs=[audio_preview, preview_status],
+            )
+            preview_button.click(
+                prepare_preview,
+                inputs=audio,
+                outputs=[audio_preview, preview_status],
+            )
+            dialect = gr.Dropdown(
+                choices=["kathariya", "dangaura", "chitwan", "other", "unspecified"],
+                value="unspecified",
+                allow_custom_value=True,
+                label="Tharu dialect (optional)",
+                interactive=collection_open,
+            )
+            tharu_text = gr.Textbox(
+                label="Tharu text or transcript (optional)",
+                lines=3,
+                max_lines=8,
+                interactive=collection_open,
+            )
+            nepali_text = gr.Textbox(
+                label="Nepali translation (optional)",
+                lines=3,
+                max_lines=8,
+                interactive=collection_open,
+            )
+            source_url = gr.Textbox(
+                label="Social-media or internet source link (optional; link only)",
+                placeholder="https://...",
+                interactive=collection_open,
+            )
+            source_notes = gr.Textbox(
+                label="Context or rights information (optional)",
+                lines=2,
+                max_lines=4,
+                interactive=collection_open,
+            )
+            permission = gr.Checkbox(
+                label="I am the speaker/content owner or have permission to contribute this material.",
+                interactive=collection_open,
+            )
+            research_consent = gr.Checkbox(
+                label="I explicitly consent to research and possible model-training use.",
+                interactive=collection_open,
+            )
+            public_release = gr.Checkbox(
+                label="I separately agree that my directly submitted material may be published "
+                "immediately and accessed by anyone.",
+                visible=publish_immediately,
+                interactive=collection_open and publish_immediately,
+            )
+            submit_button = gr.Button(
+                "Submit contribution",
+                variant="primary",
+                interactive=collection_open,
+            )
+            submit_status = gr.Textbox(label="Status", interactive=False)
+            receipt_output = gr.Textbox(label="Private receipt code", interactive=False, lines=3)
+            submit_button.click(
+                submit,
+                inputs=[
+                    audio, dialect, tharu_text, nepali_text, source_url, source_notes,
+                    permission, research_consent, public_release,
+                ],
+                outputs=[submit_status, receipt_output],
+            )
+
+        with gr.Tab("Published contributions"):
+            published_id = gr.Dropdown(
+                choices=[("Choose a published contribution", "")]
+                + [(item["submission_id"], item["submission_id"]) for item in list_public(out_dir)],
+                label="Published contribution",
+                value="",
+            )
+            refresh = gr.Button("Refresh published contributions")
+            published_details = gr.Textbox(label="Contribution", interactive=False, lines=5)
+            published_audio = gr.Audio(label="Published recording", interactive=False)
+            refresh.click(refresh_publications, outputs=published_id)
+            published_id.change(
+                show_publication,
+                inputs=published_id,
+                outputs=[published_details, published_audio],
+            )
+
+        with gr.Tab("Withdraw a contribution"):
+            gr.Markdown(
+                "Enter the private receipt code shown after submission to request deletion of "
+                "your contribution, including a published recording."
+            )
+            receipt = gr.Textbox(label="Withdrawal receipt code")
+            withdraw_button = gr.Button("Delete my contribution")
+            withdraw_status = gr.Textbox(label="Status", interactive=False)
+            withdraw_button.click(withdraw, inputs=receipt, outputs=withdraw_status)
+    return demo
+
+
+def build_curator_app(out_dir: str | Path = DEFAULT_OUT_DIR):
+    import gradio as gr  # type: ignore
+
+    def review(submission_id, decision, notes):
+        try:
+            message = review_submission(
+                submission_id or "",
+                "approved" if decision == "Approve for further research review" else "rejected",
+                notes or "",
+                out_dir=out_dir,
+            )
+        except IntakeError as exc:
+            message = str(exc)
+        return message, list_pending(out_dir)
+
+    with gr.Blocks(title="Tharu curator review") as demo:
+        gr.Markdown(
+            "# Curator review\n"
+            "This page must be protected by curator authentication. Approval marks a record for "
+            "further research review; it does not add the material to training data."
+        )
+        queue = gr.JSON(label="Pending contributions")
+        refresh = gr.Button("Refresh pending queue")
+        refresh.click(lambda: list_pending(out_dir), outputs=queue)
+        submission_id = gr.Textbox(label="Submission ID to review")
+        decision = gr.Radio(
+            ["Approve for further research review", "Reject and delete"],
+            label="Decision",
+        )
+        review_notes = gr.Textbox(label="Curator notes (optional)", lines=2, max_lines=4)
+        review_button = gr.Button("Save curator decision")
+        review_status = gr.Textbox(label="Review status", interactive=False)
+        review_button.click(
+            review,
+            inputs=[submission_id, decision, review_notes],
+            outputs=[review_status, queue],
+        )
     return demo
 
 

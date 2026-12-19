@@ -13,18 +13,22 @@ Collect new audio under the consent form. A native speaker authors the prompts (
 Gradio app (`record_app.py`) runs sessions and writes labelled clips + metadata; a bilingual reviewer
 verifies transcripts. See `volunteer/SESSION_GUIDE.md`. Consent is enforced in the app.
 
-### 2. Community contribution intake (`community_intake/`) — local/private pilot
+### 2. Community contribution intake (`community_intake/`) — public workflow, closed by default
 Run `python -m data_acquisition.community_intake.app` to open the local contribution page. It accepts
 browser recordings, audio uploads, Tharu/Nepali text, and social-media or internet links. Direct
 audio/text submissions require an explicit permission declaration and research/training consent;
-public release is a separate optional choice. Links are stored as leads only—the app does not fetch,
-scrape, or download linked media. New items stay pending, require curator review, and are never
-automatically added to training data. The local review panel can reject and delete content; anonymous
-receipt codes let contributors request deletion. Submitted files are stored under the git-ignored
-`data/community_submissions/` directory (`audio/` for recordings and `submissions/` for metadata).
-Listen using the playback preview before submitting. If the browser has no microphone device, upload
-an audio file instead. The app binds to `127.0.0.1` and must not be exposed publicly until privacy,
-retention, access-control, and community-review requirements are agreed.
+public release is separate. Links are stored as leads only—the app does not fetch, scrape, or download
+linked media. The local pilot stores submissions under the git-ignored `data/community_submissions/`
+directory and binds to `127.0.0.1`.
+
+The public deployment package in `deployment/huggingface-space/` separates public submissions from an
+authenticated curator page. Collection is disabled by default; published materials appear only when
+immediate-public mode is enabled and each contributor separately opts in. Do not open collection until
+approved consent wording, verified persistent storage, retention/deletion automation, and abuse
+controls are ready. See the deployment README for required configuration and remaining blockers.
+Submissions never enter training data automatically. Anonymous receipt codes let contributors request
+deletion. Listen using the playback preview before submitting; if the browser has no microphone, upload
+an audio file instead.
 
 ### 3. Rights-cleared URLs (`download.py` + `sources.template.csv`)
 For content you may lawfully use: your own/volunteer media, explicitly CC/public-domain items, or

@@ -7,9 +7,11 @@ import unittest
 import wave
 from pathlib import Path
 
-from data_acquisition.community_intake.app import prepare_preview
+from data_acquisition.community_intake.app import build_public_app, prepare_preview
 from data_acquisition.community_intake.store import (
     IntakeError,
+    get_public_contribution,
+    list_public,
     list_pending,
     review_submission,
     submit_contribution,
@@ -48,6 +50,32 @@ class CommunityIntakeTests(unittest.TestCase):
         self.assertFalse(record["training_eligible"])
         self.assertEqual(len(list_pending(self.root)), 1)
 
+    def test_immediate_publication_requires_separate_public_release_opt_in(self):
+        private_id, _ = submit_contribution(
+            tharu_text="private text",
+            permission_confirmed=True,
+            research_training_consent=True,
+            publish_immediately=True,
+            consent_version="test-consent",
+            out_dir=self.root,
+        )
+        public_id, _ = submit_contribution(
+            tharu_text="public text",
+            permission_confirmed=True,
+            research_training_consent=True,
+            public_release_opt_in=True,
+            publish_immediately=True,
+            consent_version="test-consent",
+            out_dir=self.root,
+        )
+
+        self.assertEqual(self.read_record(private_id)["status"], "pending")
+        self.assertEqual(self.read_record(public_id)["consent_version"], "test-consent")
+        self.assertEqual([item["submission_id"] for item in list_public(self.root)], [public_id])
+        self.assertEqual(get_public_contribution(public_id, self.root)["tharu_text"], "public text")
+        with self.assertRaises(IntakeError):
+            get_public_contribution(private_id, self.root)
+
     def test_direct_material_requires_rights_and_research_consent(self):
         with self.assertRaises(IntakeError):
             submit_contribution(tharu_text="text", out_dir=self.root)
@@ -57,6 +85,10 @@ class CommunityIntakeTests(unittest.TestCase):
                 permission_confirmed=True,
                 out_dir=self.root,
             )
+
+    def test_collection_cannot_open_without_approved_consent_text(self):
+        with self.assertRaisesRegex(ValueError, "Approved consent wording"):
+            build_public_app(self.root, collection_open=True)
 
     def test_source_link_is_saved_without_downloading(self):
         submission_id, _ = submit_contribution(
@@ -105,6 +137,7 @@ class CommunityIntakeTests(unittest.TestCase):
         audio.write_bytes(b"test audio")
         submission_id, _ = self.submit_text(audio_path=audio)
         record = self.read_record(submission_id)
+        self.assertTrue(record["audio_file"].startswith("audio/"))
         stored_audio = self.root / record["audio_file"]
 
         review_submission(submission_id, "rejected", out_dir=self.root)
@@ -118,8 +151,17 @@ class CommunityIntakeTests(unittest.TestCase):
     def test_receipt_code_withdraws_and_scrubs_contribution(self):
         audio = self.root / "sample.wav"
         audio.write_bytes(b"test audio")
-        submission_id, receipt = self.submit_text(audio_path=audio)
-        stored_audio = self.root / self.read_record(submission_id)["audio_file"]
+        submission_id, receipt = self.submit_text(
+            audio_path=audio,
+            public_release_opt_in=True,
+            publish_immediately=True,
+        )
+        record = self.read_record(submission_id)
+        self.assertTrue(record["audio_file"].startswith("public_audio/"))
+        stored_audio = self.root / record["audio_file"]
+        public_record = get_public_contribution(submission_id, self.root)
+        self.assertEqual(Path(public_record["audio_path"]).resolve(), stored_audio.resolve())
+        self.assertEqual(len(list_public(self.root)), 1)
 
         self.assertTrue(withdraw_contribution(receipt, out_dir=self.root))
         self.assertFalse(withdraw_contribution(receipt, out_dir=self.root))
@@ -128,6 +170,7 @@ class CommunityIntakeTests(unittest.TestCase):
         self.assertEqual(withdrawn["status"], "withdrawn")
         self.assertNotIn("tharu_text", withdrawn)
         self.assertNotIn("receipt_code_sha256", withdrawn)
+        self.assertEqual(list_public(self.root), [])
 
 
 if __name__ == "__main__":

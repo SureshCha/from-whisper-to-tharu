@@ -17,7 +17,7 @@ pipeline for the Tharu language (Nepal). Transfer learning from Whisper-small (A
 - **NFDIN dictionary extracts stay out of public release surfaces.** Research/citation use only (no redistribution without NFDIN's permission) — this applies to `data_acquisition/dictionary/out/` AND any deployment folder (e.g. `deployment/*/lexicon.tsv`, git-ignored). Never `git add` a copy of it.
 - **Do not describe this as production-ready.** The checked-in test results show very poor ASR and MT quality, and the pipeline has no human-rated outputs. Any real-world release requires new evidence and community-led validation.
 - **Keep the default branch stable.** Work in a focused task branch, push it to `origin`, and merge through a reviewed pull request. Different disks/computers should clone the same GitHub repository and sync with `fetch`/`pull`; do not create a separate branch for each disk.
-- **Community intake stays local and pending.** `data_acquisition/community_intake/` binds to localhost; its private submissions are git-ignored, source links are never fetched, and no contribution enters training or public release without curator review and rights verification.
+- **Community collection is closed by default.** The local intake binds to localhost and stores private files under git-ignored `data/community_submissions/`. The public package separates contributor and authenticated curator routes, but must not accept real material until approved consent wording, verified persistent storage, retention/deletion automation, and abuse controls are ready. Immediate publication additionally requires a separate contributor opt-in; source links are never fetched and submissions never enter training automatically.
 - **Directionality was intentionally expanded, and the thesis now matches the code (RESOLVED
   2026-07-27).** §4.4.1 *originally* argued Tharu should never be a generation target (risk:
   non-Tharu-speakers could use synthetic Tharu output to skip learning Tharu), and Ch5's risk table
@@ -72,8 +72,7 @@ tharu-pipeline/
 ├── tests/             # Smoke test (no GPU needed)
 ├── data/              # Git-ignored: raw audio, metadata, manifests, parallel corpus, human eval
 ├── results/           # Metrics JSON, tables CSV, figures PNG
-├── deployment/        # HF Space scaffold (text-only demo; local-only, never committed — lexicon
-│                      # data intentionally excluded, see the copyright rule above)
+├── deployment/        # Public community intake package; collection remains closed by default
 └── audio/             # Working audio files (outside pipeline, in parent dir)
 ```
 
@@ -238,11 +237,10 @@ python -m src.demo.app
   three new diagrams: 2.1 the Aim→Objectives→RQs→Hypotheses logical chain, 3.1 the four-layer ethics
   framework, 3.2 speaker-independent vs random splitting). Figure 5.1 (dialect-disaggregated WER)
   remains a placeholder pending real numbers, correctly, since the test split has only one dialect.
-- **Deployment:** `deployment/huggingface-space/` is a separate, unrelated text-only
-  dictionary+LLM scaffold (no ASR, doesn't import `TharuPipeline`) — never committed/pushed, still
-  local-only. The real demo (`src/demo/app.py`) already loads models via `TharuPipeline` pointed at
-  `checkpoints/whisper-tharu-small-{realonly,augmented}` and `checkpoints/mbart-tharu-nepali` — no
-  code changes needed once those checkpoint folders are downloaded from Kaggle and placed locally.
+- **Deployment:** `deployment/huggingface-space/` packages public contribution, withdrawal, published
+  materials, and authenticated curator workflows. It is not deployed; collection is closed by
+  default and real collection remains blocked on consent, durable private storage, retention, and
+  abuse controls. The model demo (`src/demo/app.py`) is separate and loads `TharuPipeline` checkpoints.
 - **Scope:** Pilot study (0.305h corpus, two dialects, 4 speakers). Pipeline is complete and now has
   its first real measured result; methodology remains the primary contribution given the corpus scale.
 - **Master plan:** See `../MASTER_PLAN.md` for the 2-week sprint schedule. **Authoritative sequential

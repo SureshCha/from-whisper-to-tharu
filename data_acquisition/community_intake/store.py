@@ -1,4 +1,4 @@
-"""Local, rights-gated storage for community contributions.
+"""Rights-gated storage for private and explicitly public community contributions.
 
 Submissions stay pending and are never added to training manifests automatically. External URLs
 are recorded for curator review only; this module never requests or downloads linked content.
@@ -67,15 +67,23 @@ def _submission_path(root: Path, submission_id: str) -> Path:
 
 
 def _remove_audio(root: Path, record: dict) -> None:
+    audio_path = _audio_path(root, record)
+    if audio_path and audio_path.exists():
+        audio_path.unlink()
+
+
+def _audio_path(root: Path, record: dict) -> Path | None:
     relative = record.get("audio_file")
     if not relative:
-        return
-    audio_root = (root / "audio").resolve()
+        return None
     audio_path = (root / relative).resolve()
-    if audio_path.parent != audio_root:
+    allowed_roots = {
+        (root / "audio").resolve(),
+        (root / "public_audio").resolve(),
+    }
+    if audio_path.parent not in allowed_roots:
         raise IntakeError("Stored audio path is outside the contribution audio folder.")
-    if audio_path.exists():
-        audio_path.unlink()
+    return audio_path
 
 
 def _minimal_tombstone(record: dict, status: str, action_at: str) -> dict:
@@ -100,6 +108,8 @@ def submit_contribution(
     permission_confirmed: bool = False,
     research_training_consent: bool = False,
     public_release_opt_in: bool = False,
+    publish_immediately: bool = False,
+    consent_version: str = "",
     out_dir: str | Path = DEFAULT_OUT_DIR,
 ) -> tuple[str, str]:
     """Store a pending contribution and return (submission_id, anonymous receipt code)."""
@@ -143,20 +153,23 @@ def submit_contribution(
     audio_dir = root / "audio"
     submissions_dir.mkdir(parents=True, exist_ok=True)
     if source_audio:
+        if publish_immediately and public_release_opt_in:
+            audio_dir = root / "public_audio"
         audio_dir.mkdir(parents=True, exist_ok=True)
 
     submission_id = uuid.uuid4().hex
     receipt_code = secrets.token_urlsafe(18)
     audio_relative: str | None = None
     if source_audio:
-        audio_relative = f"audio/{submission_id}{source_audio.suffix.lower()}"
+        audio_relative = f"{audio_dir.name}/{submission_id}{source_audio.suffix.lower()}"
         shutil.copyfile(source_audio, root / audio_relative)
 
+    status = "published" if publish_immediately and public_release_opt_in else "pending"
     record = {
         "schema_version": 1,
         "submission_id": submission_id,
         "submitted_at": _utc_now(),
-        "status": "pending",
+        "status": status,
         "dialect": dialect or "unspecified",
         "tharu_text": tharu_text,
         "nepali_text": nepali_text,
@@ -168,11 +181,54 @@ def submit_contribution(
             "research_training_consent": bool(research_training_consent),
             "public_release_opt_in": bool(public_release_opt_in),
         },
+        "consent_version": consent_version.strip()[:100],
         "training_eligible": False,
         "receipt_code_sha256": hashlib.sha256(receipt_code.encode("utf-8")).hexdigest(),
     }
+    if status == "published":
+        record["published_at"] = _utc_now()
     _atomic_json(submissions_dir / f"{submission_id}.json", record)
     return submission_id, receipt_code
+
+
+def list_public(out_dir: str | Path = DEFAULT_OUT_DIR) -> list[dict]:
+    """Return only material explicitly opted into immediate public release."""
+    root = Path(out_dir).expanduser()
+    submissions_dir = root / "submissions"
+    if not submissions_dir.exists():
+        return []
+
+    published = []
+    for path in sorted(submissions_dir.glob("*.json")):
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if record.get("status") != "published":
+            continue
+        published.append({
+            key: record.get(key)
+            for key in ("submission_id", "published_at", "dialect", "tharu_text", "nepali_text")
+        } | {"has_audio": bool(record.get("audio_file"))})
+    return published
+
+
+def get_public_contribution(
+    submission_id: str,
+    out_dir: str | Path = DEFAULT_OUT_DIR,
+) -> dict:
+    """Return public-safe fields for one published contribution, including its validated audio path."""
+    root = Path(out_dir).expanduser()
+    record_path = _submission_path(root, submission_id)
+    if not record_path.is_file():
+        raise IntakeError("Published contribution was not found.")
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    if record.get("status") != "published":
+        raise IntakeError("Published contribution was not found.")
+    audio_path = _audio_path(root, record)
+    if audio_path and audio_path.parent != (root / "public_audio").resolve():
+        raise IntakeError("Published audio is not in the public audio folder.")
+    return {
+        key: record.get(key)
+        for key in ("submission_id", "published_at", "dialect", "tharu_text", "nepali_text")
+    } | {"audio_path": str(audio_path) if audio_path and audio_path.is_file() else None}
 
 
 def list_pending(out_dir: str | Path = DEFAULT_OUT_DIR) -> list[dict]:
@@ -191,7 +247,7 @@ def list_pending(out_dir: str | Path = DEFAULT_OUT_DIR) -> list[dict]:
             key: record.get(key)
             for key in (
                 "submission_id", "submitted_at", "dialect", "tharu_text", "nepali_text",
-                "source_url", "source_notes", "permissions",
+                "source_url", "source_notes", "permissions", "consent_version",
             )
         } | {"has_audio": bool(record.get("audio_file"))})
     return pending
