@@ -6,6 +6,7 @@ deployment/*/*.dict.tsv
 # Never commit audio, transcripts with PII, or trained weights
 data/raw/
 data/processed/
+data/community_submissions/
 data/drafts/
 data/tts/
 data/metadata.csv

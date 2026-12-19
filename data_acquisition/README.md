@@ -6,14 +6,25 @@ audio and re-releasing it under CC-BY-SA would violate copyright/ToS *and* the c
 Chapter 3, so it is deliberately not supported here. Everything below either has a verified licence,
 explicit consent, or is openly published.
 
-## The four routes
+## The collection routes
 
-### 1. Volunteer recordings  (`volunteer/`)  — primary, most defensible
+### 1. Volunteer recordings (`volunteer/`) — primary, most defensible
 Collect new audio under the consent form. A native speaker authors the prompts (`prompts.csv`); the
 Gradio app (`record_app.py`) runs sessions and writes labelled clips + metadata; a bilingual reviewer
 verifies transcripts. See `volunteer/SESSION_GUIDE.md`. Consent is enforced in the app.
 
-### 2. Rights-cleared URLs  (`download.py` + `sources.template.csv`)
+### 2. Community contribution intake (`community_intake/`) — local/private pilot
+Run `python -m data_acquisition.community_intake.app` to open the local contribution page. It accepts
+browser recordings, audio uploads, Tharu/Nepali text, and social-media or internet links. Direct
+audio/text submissions require an explicit permission declaration and research/training consent;
+public release is a separate optional choice. Links are stored as leads only—the app does not fetch,
+scrape, or download linked media. New items stay pending, require curator review, and are never
+automatically added to training data. The local review panel can reject and delete content; anonymous
+receipt codes let contributors request deletion. Submitted files are stored under the git-ignored
+`data/community_submissions/` directory. The app binds to `127.0.0.1` and must not be exposed publicly
+until privacy, retention, access-control, and community-review requirements are agreed.
+
+### 3. Rights-cleared URLs (`download.py` + `sources.template.csv`)
 For content you may lawfully use: your own/volunteer media, explicitly CC/public-domain items, or
 channels that granted permission. Copy `sources.template.csv` → `sources.csv`, fill one row per item
 **with a verified `license`**, then:
@@ -24,7 +35,7 @@ python -m data_acquisition.download --sources data_acquisition/sources.csv --out
 Rows without a verified licence are refused. A provenance + licence log is written to
 `data/raw/provenance.jsonl`.
 
-### 3. Open related-language data  (`fetch_open_data.py`, `open_data_survey.md`)
+### 4. Open related-language data (`fetch_open_data.py`, `open_data_survey.md`)
 No open Tharu data exists, but **OpenSLR Nepali (SLR54/SLR43, CC-BY-SA-4.0)** and **AI4Bharat
 IndicVoices (incl. Maithili, Bhojpuri)** are open and ideal for **transfer-learning / intermediate
 fine-tuning** before the Tharu fine-tune. See `open_data_survey.md` for the full table and licences.
@@ -34,7 +45,7 @@ python -m data_acquisition.fetch_open_data --corpus slr54 --shards 0 # large; pi
 ```
 **Never mix related-language data into the Tharu test set** — it aids the model, it is not "Tharu data".
 
-### 4. Endangered-language archives  (`archive_requests/`)
+### 5. Endangered-language archives (`archive_requests/`)
 ELAR / SIL / PARADISEC may hold Tharu field recordings, but typically under **CC-BY-NC** and behind
 permission. Draft request emails are in `archive_requests/`. Note the non-commercial licence likely
 conflicts with the thesis's CC-BY-SA / commercial-use plan — clarify with the depositor first.

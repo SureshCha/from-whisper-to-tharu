@@ -7,7 +7,6 @@ pipeline for the Tharu language (Nepal). Transfer learning from Whisper-small (A
 
 **Thesis author:** Suresh Chaudhary (native Tharu speaker, MSc Computing & Data Science)
 **Supervisor:** Manoj Shrestha
-**Deadline:** ~2 weeks from 2026-07-26
 
 ## Critical rules
 
@@ -16,6 +15,9 @@ pipeline for the Tharu language (Nepal). Transfer learning from Whisper-small (A
 - **Speaker-independent splits only.** No speaker_id may appear in more than one split. Enforced in code.
 - **Rights-gated data.** The downloader refuses rows without a verified licence. Copyrighted material is training-only, never in the open release.
 - **NFDIN dictionary extracts stay out of public release surfaces.** Research/citation use only (no redistribution without NFDIN's permission) — this applies to `data_acquisition/dictionary/out/` AND any deployment folder (e.g. `deployment/*/lexicon.tsv`, git-ignored). Never `git add` a copy of it.
+- **Do not describe this as production-ready.** The checked-in test results show very poor ASR and MT quality, and the pipeline has no human-rated outputs. Any real-world release requires new evidence and community-led validation.
+- **Keep the default branch stable.** Work in a focused task branch, push it to `origin`, and merge through a reviewed pull request. Different disks/computers should clone the same GitHub repository and sync with `fetch`/`pull`; do not create a separate branch for each disk.
+- **Community intake stays local and pending.** `data_acquisition/community_intake/` binds to localhost; its private submissions are git-ignored, source links are never fetched, and no contribution enters training or public release without curator review and rights verification.
 - **Directionality was intentionally expanded, and the thesis now matches the code (RESOLVED
   2026-07-27).** §4.4.1 *originally* argued Tharu should never be a generation target (risk:
   non-Tharu-speakers could use synthetic Tharu output to skip learning Tharu), and Ch5's risk table
@@ -79,6 +81,73 @@ Sequential run guide: `RUNBOOK.md`. Three Colab/Kaggle notebooks in the parent (
 directory do the GPU steps: `tharu_pipeline_colab.ipynb` (Stages 1-4 drafting), `tharu_training_colab.ipynb`
 and `tharu_training_kaggle.ipynb` (train → evaluate → aggregate, end to end).
 
+## Real-world readiness assessment (reviewed 2026-12-19)
+
+This repository is a substantial research prototype: it has data preparation, training, evaluation,
+and a Gradio interface. It is not yet a dependable community translation product. The checked-in
+evidence is the source of truth for the current model baseline; older status text below is historical
+and must not override these artifacts:
+
+- The test metrics cover 68 utterances, all reported as Kathariya and YouTube. They do not establish
+  quality for other dialects, speakers, recording conditions, or everyday use.
+- `results/metrics/asr_whisper_small_realonly.json` reports WER 97.9% and CER 75.9%.
+  `results/metrics/asr_whisper_small_augmented.json` reports WER 142.2% and CER 141.8%.
+- `results/metrics/mt_mbart50.json` reports BLEU 0.035 and chrF 6.18 on 403 pairs. The data README
+  describes most MT pairs as dictionary/word-level, so these scores are not evidence of useful
+  sentence translation.
+- `results/metrics/pipeline.json` reports zero human-rated outputs. Do not treat its model confidence
+  score as calibrated probability or evidence that users can safely rely on a translation.
+- Project documents report a reviewed speech corpus of 251 utterances, about 0.305 hours, and four
+  speakers. The raw corpus is excluded from this checkout, so verify current corpus statistics from
+  the authorized local data before planning experiments.
+
+### Priorities before a real-world pilot
+
+1. Agree with Tharu speakers and relevant community partners on the intended users, task, dialects,
+   consent, data rights, and what errors would be unacceptable. Do not assume one dialect or a single
+   speech-to-translation workflow represents all users.
+2. Expand and review consented, licensed, speaker-diverse Tharu speech and sentence-level parallel
+   translations. Keep speakers and near-duplicate utterances isolated across train, validation, and
+   test; report per-dialect and per-condition results.
+3. Establish reproducible baselines and compare candidate ASR/MT approaches using held-out data.
+   Keep model selection separate from final test evaluation; record dataset versions, config,
+   checkpoint, decoding settings, and metrics for every run.
+4. Evaluate transcription and translation separately, then test the complete task with bilingual
+   human reviewers. Include error analysis, uncertainty calibration, and a clear abstain/review path;
+   raw token probabilities are not calibrated confidence.
+5. Before presenting the demo as usable, verify audio-file and microphone handling, audio duration
+   limits, device placement, empty/failed inputs, and accessible warnings. The current Whisper path
+   truncates audio at its 30-second feature window; do not silently imply longer recordings are
+   processed in full.
+6. Only after community review and measured quality improve should deployment, monitoring, privacy
+   controls, rollback, and support be designed.
+
+### Git and cross-device workflow
+
+- Keep `main` as the reviewed, runnable baseline. Branch from the latest `main` for one coherent task:
+  `feature/<issue>-<topic>`, `fix/<issue>-<topic>`, `experiment/<topic>`, or `docs/<topic>`.
+- Commit code, tests, configs, and permitted documentation. Never commit raw audio, identifiable
+  transcripts, restricted dictionary data, credentials, or model weights. Store large/restricted
+  artifacts only in an explicitly authorized location and document how to obtain them.
+- Include the experiment/config identity and reproducible evaluation outputs when changing model
+  behavior. Do not overwrite or hand-edit metric JSON to make results look better.
+- Push each working branch to GitHub and open a pull request into `main`. On another disk/computer,
+  clone the repository or fetch and check out the same remote branch; commit/push before switching
+  devices and pull before continuing. Git branches track source history, not copies of datasets or
+  model files.
+
+### Known implementation checks
+
+- In `src/demo/app.py`, Gradio supplies an audio filepath (`type="filepath"`), while the inference
+  engine appears to pass its input directly to the audio feature extractor as a waveform. Verify and
+  fix this boundary before relying on uploaded or recorded audio; add a focused regression test.
+- `TharuPipeline.transcribe` currently processes Whisper's fixed 30-second window. For longer audio,
+  implement and test explicit chunking or reject it with a user-visible error rather than silently
+  truncating.
+- Confidence bands in `src/common/confidence.py` use model token scores and fixed cutoffs. Calibrate
+  against a representative human-labelled validation set before interpreting these bands as
+  probabilities or as release-quality assurance.
+
 ## Key commands
 
 ```bash
@@ -118,7 +187,7 @@ python -m src.figures.make_thesis_figures
 python -m src.demo.app
 ```
 
-## Current status (2026-08-16)
+## Historical project snapshot (2026-08-16; superseded by checked-in metrics)
 
 - **Reviewed corpus (safe to train on):** 251 utterances, 0.305h, 4 speakers — 204 Kathariya + 47
   Dangaura (the 3 short TikTok/snaptik clips were re-segmented and are back in). **Zero Chitwan data**

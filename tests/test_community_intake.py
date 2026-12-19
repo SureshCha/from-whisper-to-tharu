@@ -1,0 +1,114 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from data_acquisition.community_intake.store import (
+    IntakeError,
+    list_pending,
+    review_submission,
+    submit_contribution,
+    withdraw_contribution,
+)
+
+
+class CommunityIntakeTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp_dir.name)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def submit_text(self, **kwargs):
+        return submit_contribution(
+            tharu_text="थारू वाक्य",
+            permission_confirmed=True,
+            research_training_consent=True,
+            out_dir=self.root,
+            **kwargs,
+        )
+
+    def read_record(self, submission_id):
+        return json.loads(
+            (self.root / "submissions" / f"{submission_id}.json").read_text(encoding="utf-8")
+        )
+
+    def test_text_submission_stays_pending_and_not_training_eligible(self):
+        submission_id, receipt = self.submit_text()
+        record = self.read_record(submission_id)
+
+        self.assertTrue(receipt)
+        self.assertEqual(record["status"], "pending")
+        self.assertFalse(record["training_eligible"])
+        self.assertEqual(len(list_pending(self.root)), 1)
+
+    def test_direct_material_requires_rights_and_research_consent(self):
+        with self.assertRaises(IntakeError):
+            submit_contribution(tharu_text="text", out_dir=self.root)
+        with self.assertRaises(IntakeError):
+            submit_contribution(
+                tharu_text="text",
+                permission_confirmed=True,
+                out_dir=self.root,
+            )
+
+    def test_source_link_is_saved_without_downloading(self):
+        submission_id, _ = submit_contribution(
+            source_url="https://example.org/tharu-audio",
+            out_dir=self.root,
+        )
+        record = self.read_record(submission_id)
+
+        self.assertEqual(record["source_url"], "https://example.org/tharu-audio")
+        self.assertIsNone(record["audio_file"])
+        self.assertEqual(record["status"], "pending")
+
+    def test_invalid_source_url_is_rejected(self):
+        for url in ("file:///C:/private/audio.wav", "https://[invalid"):
+            with self.subTest(url=url), self.assertRaises(IntakeError):
+                submit_contribution(source_url=url, out_dir=self.root)
+
+    def test_approval_does_not_automatically_enable_training(self):
+        submission_id, _ = self.submit_text()
+
+        message = review_submission(submission_id, "approved", out_dir=self.root)
+
+        self.assertIn("not been added", message)
+        self.assertEqual(self.read_record(submission_id)["status"], "approved")
+        self.assertFalse(self.read_record(submission_id)["training_eligible"])
+
+    def test_rejection_deletes_content_and_leaves_minimal_record(self):
+        audio = self.root / "sample.wav"
+        audio.write_bytes(b"test audio")
+        submission_id, _ = self.submit_text(audio_path=audio)
+        record = self.read_record(submission_id)
+        stored_audio = self.root / record["audio_file"]
+
+        review_submission(submission_id, "rejected", out_dir=self.root)
+        rejected = self.read_record(submission_id)
+
+        self.assertFalse(stored_audio.exists())
+        self.assertEqual(rejected["status"], "rejected")
+        self.assertNotIn("tharu_text", rejected)
+        self.assertNotIn("receipt_code_sha256", rejected)
+
+    def test_receipt_code_withdraws_and_scrubs_contribution(self):
+        audio = self.root / "sample.wav"
+        audio.write_bytes(b"test audio")
+        submission_id, receipt = self.submit_text(audio_path=audio)
+        stored_audio = self.root / self.read_record(submission_id)["audio_file"]
+
+        self.assertTrue(withdraw_contribution(receipt, out_dir=self.root))
+        self.assertFalse(withdraw_contribution(receipt, out_dir=self.root))
+        self.assertFalse(stored_audio.exists())
+        withdrawn = self.read_record(submission_id)
+        self.assertEqual(withdrawn["status"], "withdrawn")
+        self.assertNotIn("tharu_text", withdrawn)
+        self.assertNotIn("receipt_code_sha256", withdrawn)
+
+
+if __name__ == "__main__":
+    unittest.main()
